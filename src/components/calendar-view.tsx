@@ -4,6 +4,8 @@ import { useLayoutEffect, useRef } from "react"
 import type { Ref } from "react"
 
 import { Button } from "@ui-sdk/react/button"
+import { MenuContextTrigger } from "@ui-sdk/react/menu"
+import type { createMenuController } from "@ui-sdk/react/menu"
 
 import {
   dayTotal,
@@ -30,6 +32,9 @@ import { CalendarDay, CalendarEntry, CalendarRoot } from "./week-calendar-parts"
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 const percent = (minutes: number) => `${(minutes / DAY_MINUTES) * 100}%`
 
+/** The entry a context menu is for, and the block it was opened on. */
+export type EntryTarget = { entryId: string; blockId: string }
+
 type CalendarViewProps = {
   entries: ReadonlyArray<TimeEntry>
   /** A new entry that isn't saved yet. It shows, but doesn't count. */
@@ -39,6 +44,7 @@ type CalendarViewProps = {
   /** Scrolls to the current time again each time it changes. */
   scrollKey: number
   scrollerRef: Ref<HTMLElement>
+  menu: ReturnType<typeof createMenuController<EntryTarget>>
   onToggleTimer: () => void
   onSegmentsChange: (
     value: Array<Segment>,
@@ -54,6 +60,7 @@ export function CalendarView({
   now,
   scrollKey,
   scrollerRef,
+  menu,
   onToggleTimer,
   onSegmentsChange,
   onSegmentPress,
@@ -143,6 +150,16 @@ export function CalendarView({
                       key={segment.id}
                       value={segment.id}
                       className="entry"
+                      render={
+                        <MenuContextTrigger
+                          controller={menu}
+                          disabled={segment.entryId === draft?.id}
+                          payload={{
+                            entryId: segment.entryId,
+                            blockId: segment.id,
+                          }}
+                        />
+                      }
                       data-draft={
                         segment.entryId === draft?.id ? "" : undefined
                       }

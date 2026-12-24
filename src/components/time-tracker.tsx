@@ -5,6 +5,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { usePreference } from "@ui-sdk/react/preferences"
 import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  createMenuController,
+} from "@ui-sdk/react/menu"
+import {
   Popover,
   PopoverContent,
   createPopoverController,
@@ -54,6 +60,7 @@ import {
 import type { DayKey } from "../lib/time"
 import { trackingMode } from "../lib/tracking-mode"
 import { CalendarView } from "./calendar-view"
+import type { EntryTarget } from "./calendar-view"
 import { EntryEditor } from "./entry-editor"
 import { Icon } from "./icons"
 import { TimerBar } from "./timer-bar"
@@ -109,6 +116,7 @@ function Tracker({ entries, now, update }: TrackerProps) {
   // What the next timer or logged entry will be called.
   const [description, setDescription] = useState("")
   const [popover] = useState(() => createPopoverController<string>())
+  const [menu] = useState(() => createMenuController<EntryTarget>())
   const [toast] = useState(() => createToaster({ duration: 8000 }))
   const scroller = useRef<HTMLElement>(null)
   const editedBlock = useRef<string | null>(null)
@@ -127,9 +135,10 @@ function Tracker({ entries, now, update }: TrackerProps) {
     return saved
   }
 
+  // An entry that crosses midnight has a block per day, like `id:2026-12-24`.
   const blockOf = (id: string) =>
     scroller.current?.querySelector<HTMLElement>(
-      `[data-span-id="${CSS.escape(id)}"]`
+      `[data-span-id="${CSS.escape(id)}"], [data-span-id^="${CSS.escape(id)}:"]`
     )
 
   const edit = (entryId: string, blockId: string) => {
@@ -301,10 +310,51 @@ function Tracker({ entries, now, update }: TrackerProps) {
         now={now}
         scrollKey={scrollKey}
         scrollerRef={scroller}
+        menu={menu}
         onToggleTimer={running ? stop : start}
         onSegmentsChange={onSegmentsChange}
         onSegmentPress={(segment) => edit(segment.entryId, segment.id)}
       />
+
+      <Menu
+        controller={menu}
+        onAction={(action) => {
+          const target = menu.getPayload()
+          const entry = entries.find((other) => other.id === target?.entryId)
+          if (entry && action === "delete") {
+            remove(entry)
+          } else if (entry && action === "duplicate") {
+            // Like any new entry, it's only kept once it's saved.
+            setDraft({ ...entry, id: createId() })
+          }
+        }}
+      >
+        <MenuContent<EntryTarget>
+          finalFocus={() => {
+            const target = menu.getPayload()
+            return (target && blockOf(target.blockId)) ?? scroller.current
+          }}
+        >
+          {({ payload }) => (
+            <>
+              {/* Only one timer runs at a time, so a copy couldn't run too. */}
+              <MenuItem
+                value="duplicate"
+                disabled={payload?.entryId === running?.id}
+              >
+                Duplicate
+              </MenuItem>
+              <MenuItem
+                value="delete"
+                destructive
+                data-agent-confirm="Deletes this entry"
+              >
+                Delete
+              </MenuItem>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
 
       <Popover
         controller={popover}

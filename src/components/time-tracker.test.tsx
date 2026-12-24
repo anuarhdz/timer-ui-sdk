@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { renderToString } from "react-dom/server"
@@ -31,6 +38,11 @@ const days = () =>
   within(screen.getByRole("group", { name: "Time entries" })).getAllByRole(
     "group"
   )
+
+const openMenu = async (target: HTMLElement) => {
+  fireEvent.contextMenu(target, { button: 2 })
+  return screen.findByRole("menu")
+}
 
 beforeEach(() => {
   trackingMode.set("timer")
@@ -287,6 +299,61 @@ describe("time tracker", () => {
     )
     await user.click(await screen.findByRole("button", { name: "Undo" }))
     expect(saved()).toEqual([review])
+  })
+
+  it("deletes from the context menu and undoes it", async () => {
+    const user = userEvent.setup()
+    seed(review)
+    render(<TimeTracker />)
+    const menu = await openMenu(block(/^Design review/))
+    await user.click(within(menu).getByRole("menuitem", { name: "Delete" }))
+    expect(saved()).toEqual([])
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("region", { name: "Calendar" })
+      )
+    )
+    await user.click(await screen.findByRole("button", { name: "Undo" }))
+    expect(saved()).toEqual([review])
+  })
+
+  it.each([
+    ["within a day", review],
+    [
+      "across midnight",
+      {
+        ...review,
+        start: atMinute(today, -60),
+        end: atMinute(today, 60),
+      },
+    ],
+  ])("duplicates an entry %s, once it's saved", async (_, entry) => {
+    const user = userEvent.setup()
+    seed(entry)
+    render(<TimeTracker />)
+    const [target] = screen.getAllByRole("button", { name: /^Design review/ })
+    const menu = await openMenu(target)
+    await user.click(within(menu).getByRole("menuitem", { name: "Duplicate" }))
+    const dialog = await screen.findByRole("dialog", { name: "New entry" })
+    expect(saved()).toEqual([entry])
+    await waitFor(() =>
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    )
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+    expect(saved()).toEqual([entry, { ...entry, id: expect.any(String) }])
+    expect(saved()[1].id).not.toBe(entry.id)
+  })
+
+  it("can delete a running entry, but not duplicate it", async () => {
+    const user = userEvent.setup()
+    seed({ ...review, start: Date.now() - 60_000, end: null })
+    render(<TimeTracker />)
+    const [target] = screen.getAllByRole("button", { name: /^Design review/ })
+    const menu = await openMenu(target)
+    const duplicate = within(menu).getByRole("menuitem", { name: "Duplicate" })
+    expect(duplicate.getAttribute("aria-disabled")).toBe("true")
+    await user.click(within(menu).getByRole("menuitem", { name: "Delete" }))
+    expect(saved()).toEqual([])
   })
 
   it("moves with the arrow keys and keeps focus", async () => {
