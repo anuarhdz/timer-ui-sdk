@@ -25,6 +25,11 @@ function open(options: WeekCalendarOptions) {
 }
 afterEach(() => view?.unmount())
 
+// An hour is 50 pixels, as on the page.
+const layOut = (day: HTMLElement) => {
+  day.getBoundingClientRect = () => new DOMRect(0, 0, 200, 1200)
+}
+
 describe("week calendar", () => {
   it("names each block with its day and time", () => {
     view = open({ segments: [segment()] })
@@ -63,6 +68,30 @@ describe("week calendar", () => {
       expect(view.announced.join()).toContain(heard)
     }
   )
+
+  it.each([
+    ["on the grid", segment(), { x: 3, y: 3 }],
+    ["off the grid", segment({ start: 607, end: 697 }), { x: 0, y: 5 }],
+    ["sideways", segment(), { x: 12, y: 0 }],
+  ])("a click that wobbles %s still opens the block", async (_, block, by) => {
+    const onSegmentsChange = vi.fn()
+    const onSegmentPress = vi.fn()
+    view = open({ segments: [block], onSegmentsChange, onSegmentPress })
+    layOut(view.part("day", "2026-12-24")!)
+    await view.drag(view.part("entry", "a")!, { by })
+    expect(onSegmentPress).toHaveBeenCalledExactlyOnceWith(block)
+    expect(onSegmentsChange).not.toHaveBeenCalled()
+  })
+
+  it("a real drag moves the block and doesn't open it", async () => {
+    const onSegmentsChange = vi.fn()
+    const onSegmentPress = vi.fn()
+    view = open({ segments: [segment()], onSegmentsChange, onSegmentPress })
+    layOut(view.part("day", "2026-12-24")!)
+    await view.drag(view.part("entry", "a")!, { by: { x: 0, y: 25 } })
+    expect(onSegmentsChange.mock.lastCall![0][0]).toMatchObject({ start: 630 })
+    expect(onSegmentPress).not.toHaveBeenCalled()
+  })
 
   it("Delete asks to delete the block", async () => {
     const onSegmentsChange = vi.fn()

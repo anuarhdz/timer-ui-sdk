@@ -239,6 +239,48 @@ describe("time tracker", () => {
     await waitFor(() => expect(document.activeElement).toBe(block(/^Critique/)))
   })
 
+  it("goes from one entry's editor to another's in one press", async () => {
+    const user = userEvent.setup()
+    seed(review, { ...review, id: "copy", description: "Planning" })
+    render(<TimeTracker />)
+    block(/^Design review/).focus()
+    await user.keyboard("{Enter}")
+    await screen.findByRole("dialog", { name: "Edit entry" })
+    const target = document.querySelector<HTMLElement>('[data-span-id="copy"]')!
+    // The page has no layout here, so say what's under the pointer.
+    document.elementFromPoint = () => target
+    await user.pointer({ keys: "[MouseLeft]", target })
+    await waitFor(() => {
+      const dialog = screen.getByRole("dialog", { name: "Edit entry" })
+      expect(dialog.hasAttribute("data-open")).toBe(true)
+      expect(
+        within(dialog).getByRole<HTMLInputElement>("textbox", {
+          name: "Entry description",
+        }).value
+      ).toBe("Planning")
+    })
+  })
+
+  it("opens only the menu on a right click while editing another entry", async () => {
+    const user = userEvent.setup()
+    seed(review, { ...review, id: "copy", description: "Planning" })
+    render(<TimeTracker />)
+    block(/^Design review/).focus()
+    await user.keyboard("{Enter}")
+    await screen.findByRole("dialog", { name: "Edit entry" })
+    const target = document.querySelector<HTMLElement>('[data-span-id="copy"]')!
+    document.elementFromPoint = () => target
+    await user.pointer({ keys: "[MouseRight]", target })
+    await screen.findByRole("menu")
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 50)
+        })
+    )
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
   it("adds an entry, opens its editor and leaves focus on its block", async () => {
     const user = userEvent.setup()
     render(<TimeTracker />)

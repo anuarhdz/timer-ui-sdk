@@ -120,6 +120,8 @@ function Tracker({ entries, now, update }: TrackerProps) {
   const [toast] = useState(() => createToaster({ duration: 8000 }))
   const scroller = useRef<HTMLElement>(null)
   const editedBlock = useRef<string | null>(null)
+  // Where a press outside closed the editor, which may be on another block.
+  const pressedOutside = useRef<{ x: number; y: number } | null>(null)
 
   const running = runningEntry(entries)
   const today = dayKey(now)
@@ -146,6 +148,24 @@ function Tracker({ entries, now, update }: TrackerProps) {
     if (anchor) {
       editedBlock.current = blockId
       void popover.open({ payload: entryId, anchor })
+    }
+  }
+
+  /** Goes from one entry's editor to another's in a single press. */
+  const openPressedBlock = () => {
+    const point = pressedOutside.current
+    pressedOutside.current = null
+    const block =
+      point &&
+      document
+        .elementFromPoint(point.x, point.y)
+        ?.closest<HTMLElement>("[data-span-id]")
+    const blockId = block?.dataset.spanId
+    const entry = entries.find(
+      ({ id }) => blockId === id || blockId?.startsWith(`${id}:`)
+    )
+    if (blockId && entry && entry.id !== popover.getPayload()) {
+      edit(entry.id, blockId)
     }
   }
 
@@ -360,9 +380,23 @@ function Tracker({ entries, now, update }: TrackerProps) {
         controller={popover}
         // So a tap outside only closes the editor, and doesn't draw another entry.
         modal
+        onOpenChange={(open, { reason, event }) => {
+          pressedOutside.current =
+            !open &&
+            reason === "outside-press" &&
+            event &&
+            "clientX" in event &&
+            // The other button opens the block's menu instead.
+            event.button === 0 &&
+            !event.ctrlKey
+              ? { x: event.clientX, y: event.clientY }
+              : null
+        }}
         onOpenChangeComplete={(open) => {
           if (!open) {
             setDraft(null)
+            // Opened while the last one is still closing, it stays marked closed.
+            setTimeout(openPressedBlock)
           }
         }}
       >

@@ -43,6 +43,9 @@ type WeekCalendarState = {
   draft: SpansDraft<Segment> | null
 }
 
+/** Less than half a step on the grid, so nobody means to move a block by it. */
+const CLICK_SLOP = 6
+
 const weekCalendar = definePrimitive({
   name: "week-calendar",
   options: {
@@ -63,12 +66,37 @@ const weekCalendar = definePrimitive({
       context.store.get().segments.find((segment) => segment.id === id)
     // Where the last edit landed, for what screen readers hear.
     let landed: Segment | undefined
+    let pressedAt = { x: 0, y: 0 }
+
+    /** A hand moves a little as it clicks, which `createSpans` calls a drag. */
+    const isClick = (
+      details: { reason: SpansReason; action: SpanAction; event?: Event },
+      before: Segment,
+      after: Segment
+    ) =>
+      details.reason === "drag" &&
+      details.action !== "draw" &&
+      ((after.track === before.track &&
+        after.start === before.start &&
+        after.end === before.end) ||
+        (details.event !== undefined &&
+          "clientX" in details.event &&
+          "clientY" in details.event &&
+          Math.hypot(
+            Number(details.event.clientX) - pressedAt.x,
+            Number(details.event.clientY) - pressedAt.y
+          ) < CLICK_SLOP))
 
     const spans = createSpans<WeekCalendarState, Segment>(context, {
       key: "segments",
       draft: "draft",
       set: (value, details) => {
         const before = find(details.id)
+        const after = value.find((segment) => segment.id === details.id)
+        if (before && after && isClick(details, before, after)) {
+          context.options().onSegmentPress?.(before)
+          return false
+        }
         const next = value.map((segment) =>
           before && segment.id === details.id
             ? snapSegment(segment, before, details.action)
@@ -107,6 +135,10 @@ const weekCalendar = definePrimitive({
 
     return {
       spans,
+      pressEntry(event: PointerEvent, id: string) {
+        pressedAt = { x: event.clientX, y: event.clientY }
+        spans.spanPointerdown(event, id)
+      },
       items: () =>
         context.store.get().segments.map((segment) => ({
           value: segment.id,
@@ -159,8 +191,7 @@ const weekCalendar = definePrimitive({
       },
       press: ({ api, key }) => api.openEntry(key),
       on: {
-        pointerdown: (event, { api, key }) =>
-          api.spans.spanPointerdown(event, key),
+        pointerdown: (event, { api, key }) => api.pressEntry(event, key),
         keydown: (event, { api, key }) => {
           api.spans.keydown(event, key)
         },
