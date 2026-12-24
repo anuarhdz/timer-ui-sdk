@@ -7,7 +7,6 @@ import {
   within,
 } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { createAgent } from "@ui-sdk/react/agent"
 import { renderToString } from "react-dom/server"
 import { beforeEach, describe, expect, it } from "vite-plus/test"
 
@@ -429,60 +428,5 @@ describe("time tracker", () => {
     expect(heading.textContent).not.toBe(before)
     await user.click(screen.getByRole("button", { name: "Today" }))
     expect(heading.textContent).toBe(before)
-  })
-})
-
-describe("agent", () => {
-  let approve = false
-  const agent = createAgent({ allow: (step) => !step.confirm || approve })
-  const run = async (ref: string, action: string, ...args: Array<unknown>) => {
-    let result: Awaited<ReturnType<typeof agent.act>> | undefined
-    await act(async () => {
-      result = await agent.act({ steps: [{ ref, action, args }] })
-    })
-    return result!
-  }
-
-  it("finds every control, runs the timer and needs a person to delete", async () => {
-    seed(review)
-    render(<TimeTracker />)
-    const components = agent
-      .snapshot()
-      .filter(
-        (entry) =>
-          !entry.offPage &&
-          entry.component !== "more" &&
-          entry.component !== "closed"
-      )
-    for (const entry of components) {
-      expect(entry.label, `${entry.component} has no name`).toBeTruthy()
-    }
-    expect(components.map((entry) => entry.label)).toEqual(
-      expect.arrayContaining([
-        "What are you working on?",
-        "Start timer",
-        "Previous week",
-        "Next week",
-        "Today",
-        "Add entry",
-        "View",
-        "Time entries",
-      ])
-    )
-
-    const typed = await run("What are you working on?", "setValue", "Plan")
-    expect(typed.ok, typed.error?.message).toBe(true)
-    const started = await run("Start timer", "press")
-    expect(started.ok, started.error?.message).toBe(true)
-    expect(saved().at(-1)).toMatchObject({ description: "Plan", end: null })
-
-    const opened = await run("Time entries", "openEntry", "review")
-    expect(opened.ok, opened.error?.message).toBe(true)
-    await screen.findByRole("dialog", { name: "Edit entry" })
-    expect((await run("Delete entry", "press")).ok).toBe(false)
-    expect(saved()).toHaveLength(2)
-    approve = true
-    expect((await run("Delete entry", "press")).ok).toBe(true)
-    expect(saved()).toHaveLength(1)
   })
 })

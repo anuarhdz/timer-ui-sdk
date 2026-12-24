@@ -442,6 +442,12 @@ body {
   gap: 0.75rem;
 }
 
+.agent-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
 .entry-error {
   margin: 0;
   color: var(--ui-destructive);

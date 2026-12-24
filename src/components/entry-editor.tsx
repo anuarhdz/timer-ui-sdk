@@ -116,7 +116,13 @@ export function EntryEditor({ entry, onSave, onDelete }: EntryEditorProps) {
             </Button>
           )}
           <PopoverClose>Cancel</PopoverClose>
-          <Button type="submit" data-variant="solid">
+          <Button
+            type="submit"
+            data-variant="solid"
+            data-agent-confirm={
+              onDelete && `Changes ${entry.description || "this entry"}`
+            }
+          >
             Save
           </Button>
         </div>
