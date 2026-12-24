@@ -1,0 +1,428 @@
+@import "@ui-sdk/core/layer.css";
+
+:root {
+  color-scheme: light dark;
+  --ui-radius: 0.375rem;
+  --entry: light-dark(oklch(0.93 0.04 200), oklch(0.32 0.05 210));
+  --entry-edge: light-dark(oklch(0.5 0.09 210), oklch(0.72 0.1 200));
+  --entry-text: light-dark(oklch(0.3 0.06 220), oklch(0.93 0.03 200));
+  --live: light-dark(oklch(0.52 0.17 35), oklch(0.75 0.15 50));
+  --live-text: light-dark(oklch(1 0 0), oklch(0.2 0.04 40));
+  --hour: 3.5rem;
+  --gutter: 3.75rem;
+  --day-gap: 0.5rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-font-size);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tracker {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.tracker-loading {
+  margin: auto;
+  color: var(--ui-muted-foreground);
+}
+
+/* Timer */
+
+.timer-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.timer-description {
+  flex: 1;
+}
+
+.timer-description [data-slot="input"] {
+  height: 2.5rem;
+  font-size: 1rem;
+}
+
+.timer-elapsed {
+  min-width: 5rem;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.timer-bar[data-running] .timer-elapsed {
+  color: var(--live);
+  font-weight: 600;
+}
+
+.timer-toggle {
+  height: 2.5rem;
+  min-width: 6.5rem;
+}
+
+.timer-bar[data-running] .timer-toggle {
+  border-color: var(--live);
+  background: var(--live);
+  color: var(--live-text);
+}
+
+/* Toolbar */
+
+.tracker-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+}
+
+.tracker-toolbar h1 {
+  flex: 1;
+  margin: 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Calendar */
+
+.calendar {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--ui-border);
+  scroll-padding-top: 4rem;
+}
+
+.calendar:focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: -2px;
+}
+
+.calendar-header,
+.calendar-grid {
+  display: grid;
+  grid-auto-columns: minmax(8rem, 1fr);
+  grid-auto-flow: column;
+  grid-template-columns: var(--gutter);
+  min-width: max-content;
+}
+
+.calendar-header {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-background);
+}
+
+/* The lines sit behind the days, so they also cross the gap beside each one. */
+.calendar-grid {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--ui-border) 0 1px,
+    transparent 1px var(--hour)
+  );
+}
+
+.calendar-corner,
+.calendar-hours {
+  position: sticky;
+  z-index: 2;
+  left: 0;
+  background: var(--ui-background);
+}
+
+.calendar-heading {
+  /* Its text must not widen the column, or it stops lining up with the grid. */
+  contain: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.625rem;
+}
+
+.calendar-weekday,
+.calendar-total {
+  color: var(--ui-muted-foreground);
+}
+
+.calendar-date {
+  display: grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+[aria-current="date"] .calendar-date {
+  background: var(--ui-primary);
+  color: var(--ui-primary-foreground);
+}
+
+.calendar-total {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-total[data-empty="false"] {
+  color: var(--ui-foreground);
+  font-weight: 600;
+}
+
+.calendar-hours {
+  height: calc(var(--hour) * 24);
+}
+
+.calendar-hours span {
+  position: absolute;
+  right: 0.5rem;
+  color: var(--ui-muted-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  translate: 0 -50%;
+}
+
+.calendar-day {
+  position: relative;
+  margin-inline-end: var(--day-gap);
+  height: calc(var(--hour) * 24);
+  border-inline-start: 1px solid var(--ui-border);
+  cursor: cell;
+  user-select: none;
+}
+
+.calendar-now {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0 calc(var(--day-gap) * -1);
+  height: 2px;
+  margin-top: -1px;
+  background: var(--live);
+  pointer-events: none;
+}
+
+.calendar-now [data-slot="button"] {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 1.375rem;
+  min-width: 0;
+  height: 1.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--live);
+  /* Sets it apart from a running block, which has the same color. */
+  box-shadow: 0 0 0 2px var(--ui-background);
+  color: var(--live-text);
+  pointer-events: auto;
+  translate: -50% -50%;
+  /* Drawn at its hover size and scaled down to 1rem at rest. */
+  scale: 0.727;
+  transition: scale 120ms ease-out;
+}
+
+/* Beside the hours, which would cover half of it. */
+.calendar-hours + .calendar-day .calendar-now [data-slot="button"] {
+  translate: 0 -50%;
+}
+
+/* An easier target for a finger than what's drawn. */
+.calendar-now [data-slot="button"]::after {
+  position: absolute;
+  inset: -0.875rem;
+  content: "";
+}
+
+.calendar-now [data-slot="button"]:is(:focus-visible, :active) {
+  scale: 1;
+}
+
+/* A tap leaves hover stuck on touch screens. */
+@media (hover: hover) {
+  .calendar-now [data-slot="button"]:hover {
+    background: color-mix(in oklab, var(--live) 85%, var(--ui-foreground));
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-now [data-slot="button"] {
+    transition: none;
+  }
+}
+
+.calendar-now svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: currentColor;
+}
+
+/* Entries */
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  padding: 0.1875rem 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--entry-edge);
+  border-radius: var(--ui-radius);
+  /* A gap between neighbors that doesn't change their size. */
+  background: var(--entry);
+  box-shadow: 0 0 0 1px var(--ui-background);
+  color: var(--entry-text);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  cursor: grab;
+  touch-action: none;
+}
+
+.entry[data-locked] {
+  cursor: pointer;
+}
+
+.entry:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 1px;
+}
+
+.entry:is([data-dragging], [data-resizing], [data-drawing]) {
+  z-index: 2;
+  box-shadow: var(--ui-shadow);
+  cursor: grabbing;
+}
+
+.entry[data-running] {
+  /* Room for the button on the current time line. */
+  padding-inline-start: 1.125rem;
+  border-color: var(--live);
+  background: var(--live);
+  color: var(--live-text);
+}
+
+.calendar-hours + .calendar-day .entry[data-running] {
+  padding-inline-start: 1.75rem;
+}
+
+.entry[data-draft] {
+  border-style: dashed;
+}
+
+.entry[data-compact] {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.375rem;
+  padding-block: 0;
+}
+
+.entry-title {
+  overflow: hidden;
+  flex-shrink: 0;
+  max-width: 100%;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-span-edge] {
+  position: absolute;
+  inset-inline: 0;
+  height: 0.375rem;
+  cursor: ns-resize;
+}
+
+[data-span-edge="start"] {
+  top: 0;
+}
+
+[data-span-edge="end"] {
+  bottom: 0;
+}
+
+/* Editor */
+
+.entry-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.entry-error {
+  margin: 0;
+  color: var(--ui-destructive);
+}
+
+.entry-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.entry-actions {
+  justify-content: flex-end;
+}
+
+.entry-actions > [data-variant="destructive"] {
+  margin-inline-end: auto;
+}
+
+@media (width < 40rem) {
+  .timer-bar {
+    flex-wrap: wrap;
+  }
+
+  .timer-description {
+    flex-basis: 100%;
+  }
+
+  .timer-elapsed {
+    flex: 1;
+    text-align: start;
+  }
+
+  .tracker-toolbar h1 {
+    margin-inline-end: 0;
+    text-align: end;
+  }
+
+  .tracker-toolbar [data-slot="segmented-control"] {
+    margin-inline-start: auto;
+  }
+
+  /* iOS zooms into a field whose text is smaller than this. */
+  .entry-editor {
+    --ui-font-size: 1rem;
+  }
+}

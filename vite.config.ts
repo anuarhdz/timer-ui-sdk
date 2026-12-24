@@ -40,6 +40,12 @@ const config = defineConfig({
     },
     options: { typeAware: true, typeCheck: true },
   },
+  test: {
+    environment: "jsdom",
+    setupFiles: ["./src/test/setup.ts"],
+    css: false,
+    env: { TZ: "America/New_York" },
+  },
   resolve: { tsconfigPaths: true },
   plugins: lazyPlugins(() => [tanstackStart(), viteReact()]),
 })
