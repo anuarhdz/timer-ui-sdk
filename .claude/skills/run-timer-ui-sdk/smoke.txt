@@ -1,0 +1,29 @@
+nav
+# Track time
+fill input[placeholder="What are you working on?"] = Write the report
+click button:has-text("Start timer")
+wait .entry[data-running]
+click button:has-text("Stop")
+gone .entry[data-running]
+count 1
+# Edit from the calendar
+add Design review | 10:00 | 11:00
+click .entry:has-text("Design review")
+wait [role=dialog][data-open]
+ss editor
+press Escape
+gone [role=dialog]
+# Drag an hour down
+drag 0 50 .entry:has-text("Design review")
+wait .entry[aria-label*="11:00 to 12:00"]
+show .entry:has-text("Design review")
+ss week
+# Delete from the context menu
+rightclick .entry:has-text("Design review")
+click [role=menuitem]:has-text("Delete")
+count 1
+# Phone, dark
+size 390x844
+theme dark
+ss phone-dark
+errors
