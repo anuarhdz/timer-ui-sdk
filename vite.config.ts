@@ -1,4 +1,3 @@
-import { devtools } from "@tanstack/devtools-vite"
 import { defineConfig, lazyPlugins } from "vite-plus"
 
 import { tanstackStart } from "@tanstack/react-start/plugin/vite"
@@ -42,7 +41,7 @@ const config = defineConfig({
     options: { typeAware: true, typeCheck: true },
   },
   resolve: { tsconfigPaths: true },
-  plugins: lazyPlugins(() => [devtools(), tanstackStart(), viteReact()]),
+  plugins: lazyPlugins(() => [tanstackStart(), viteReact()]),
 })
 
 export default config

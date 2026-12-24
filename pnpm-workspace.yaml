@@ -30,8 +30,6 @@ minimumReleaseAgeExclude:
 permissions:
   "@cloudflare/oxlint-config":
     skills: true
-  "@tanstack/devtools-vite":
-    skills: true
   "@tanstack/react-router":
     skills: [migrate-from-react-router, react-router, router-query]
   "@tanstack/react-start":
