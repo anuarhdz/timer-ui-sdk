@@ -2,7 +2,7 @@
 
 :root {
   color-scheme: light dark;
-  --ui-radius: 0.375rem;
+  --ui-radius: 0;
   --entry: light-dark(oklch(0.93 0.04 200), oklch(0.32 0.05 210));
   --entry-edge: light-dark(oklch(0.5 0.09 210), oklch(0.72 0.1 200));
   --entry-text: light-dark(oklch(0.3 0.06 220), oklch(0.93 0.03 200));
@@ -173,7 +173,6 @@ body {
   place-items: center;
   min-width: 1.75rem;
   height: 1.75rem;
-  border-radius: 1rem;
   font-size: 1rem;
   font-weight: 600;
 }
