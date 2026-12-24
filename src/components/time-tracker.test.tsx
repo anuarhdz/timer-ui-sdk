@@ -2,11 +2,12 @@ import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { renderToString } from "react-dom/server"
-import { describe, expect, it } from "vite-plus/test"
+import { beforeEach, describe, expect, it } from "vite-plus/test"
 
 import type { TimeEntry } from "../lib/entries"
 import { STORAGE_KEY, localEntryStorage } from "../lib/entry-store"
-import { atMinute, dayKey } from "../lib/time"
+import { addDays, atMinute, dayKey } from "../lib/time"
+import { trackingMode } from "../lib/tracking-mode"
 import { screenSize } from "../test/setup"
 import { TimeTracker } from "./time-tracker"
 
@@ -30,6 +31,10 @@ const days = () =>
   within(screen.getByRole("group", { name: "Time entries" })).getAllByRole(
     "group"
   )
+
+beforeEach(() => {
+  trackingMode.set("timer")
+})
 
 describe("time tracker", () => {
   it("renders nothing that depends on the visitor on the server", () => {
@@ -69,6 +74,123 @@ describe("time tracker", () => {
     await user.click(stop)
     expect(saved()[0].end).not.toBeNull()
     expect(description().value).toBe("")
+  })
+
+  it("logs time already spent, ending now, only when asked", async () => {
+    const user = userEvent.setup()
+    render(<TimeTracker />)
+    await user.click(screen.getByRole("switch", { name: "Timer" }))
+    expect(screen.queryByRole("timer")).toBeNull()
+    await user.type(
+      screen.getByRole("textbox", { name: "What have you done?" }),
+      "Docs"
+    )
+    const duration = screen.getByRole<HTMLInputElement>("textbox", {
+      name: "Duration",
+    })
+    await user.type(duration, "1:30")
+    expect(saved()).toEqual([])
+
+    const before = Date.now()
+    await user.click(screen.getByRole("button", { name: "Log time" }))
+    const [entry] = saved()
+    expect(saved()).toHaveLength(1)
+    expect(entry.description).toBe("Docs")
+    expect(entry.end! - entry.start).toBe(90 * 60_000)
+    expect(entry.end).toBeGreaterThanOrEqual(before)
+    expect(duration.value).toBe("")
+    expect(await screen.findByText("Logged 1:30")).toBeTruthy()
+
+    await user.type(duration, "45m{Enter}")
+    expect(saved()).toHaveLength(2)
+  })
+
+  it("explains a duration it can't log and saves nothing", async () => {
+    trackingMode.set("manual")
+    const user = userEvent.setup()
+    render(<TimeTracker />)
+    await user.type(
+      screen.getByRole("textbox", { name: "What have you done?" }),
+      "Docs{Enter}"
+    )
+    const duration = screen.getByRole("textbox", { name: "Duration" })
+    expect(document.activeElement).toBe(duration)
+    expect(duration.getAttribute("aria-invalid")).toBe("true")
+    expect(screen.getByText(/^Enter up to 24 hours/)).toBeTruthy()
+    expect(saved()).toEqual([])
+    // Closing keeps the times out of the way until the field is used again.
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(document.activeElement).toBe(duration)
+    await user.type(duration, "1h")
+    expect(screen.queryByText(/^Enter up to 24 hours/)).toBeNull()
+  })
+
+  it("logs a picked start, stop and day", async () => {
+    trackingMode.set("manual")
+    const user = userEvent.setup()
+    render(<TimeTracker />)
+    expect(screen.queryByRole("dialog")).toBeNull()
+    const duration = screen.getByRole<HTMLInputElement>("textbox", {
+      name: "Duration",
+    })
+    await user.click(duration)
+    const times = await screen.findByRole("dialog", {
+      name: "Start, stop and day",
+    })
+    expect(document.activeElement).toBe(duration)
+
+    const fill = async (name: string, digits: string) => {
+      const group = within(times).getByRole("group", { name })
+      await user.click(within(group).getAllByRole("spinbutton")[0])
+      await user.keyboard(digits)
+    }
+    const yesterday = addDays(today, -1)
+    await user.click(within(times).getByRole("button", { name: /^Day: / }))
+    if (yesterday.slice(0, 7) !== today.slice(0, 7)) {
+      await user.click(within(times).getByRole("button", { name: /previous/i }))
+    }
+    const cell = within(times)
+      .getAllByRole("gridcell")
+      .find((other) => other.outerHTML.includes(yesterday))!
+    await user.click(cell.querySelector("button") ?? cell)
+    await fill("Start", "0800")
+    await fill("Stop", "0915")
+    expect(duration.value).toBe("1:15")
+    expect(saved()).toEqual([])
+
+    await user.keyboard("{Enter}")
+    expect(saved()).toMatchObject([
+      { start: atMinute(yesterday, 480), end: atMinute(yesterday, 555) },
+    ])
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(document.activeElement).toBe(duration)
+  })
+
+  it("can start and stop from the line while logging manually", async () => {
+    trackingMode.set("manual")
+    const user = userEvent.setup()
+    render(<TimeTracker />)
+    await user.click(screen.getByRole("button", { name: "Track from now" }))
+    const mode = screen.getByRole("switch", { name: "Timer" })
+    expect(mode.getAttribute("aria-checked")).toBe("true")
+    expect(mode.matches("[disabled], [aria-disabled=true]")).toBe(true)
+
+    await user.click(screen.getByRole("button", { name: "Stop timer" }))
+    expect(saved()).toHaveLength(1)
+    expect(saved()[0].end).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Log time" })).toBeTruthy()
+    expect(screen.queryByText(/^Enter up to 24 hours/)).toBeNull()
+  })
+
+  it("remembers the mode", async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<TimeTracker />)
+    await user.click(screen.getByRole("switch", { name: "Timer" }))
+    expect(localStorage.getItem("timer-ui-sdk:tracking-mode")).toBe("manual")
+    unmount()
+    render(<TimeTracker />)
+    expect(screen.getByRole("button", { name: "Log time" })).toBeTruthy()
   })
 
   it("picks up a running timer after a reload", () => {

@@ -76,6 +76,69 @@ body {
   font-weight: 600;
 }
 
+.timer-duration {
+  position: relative;
+  width: 6rem;
+}
+
+.timer-duration [data-slot="input"] {
+  height: 2.5rem;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.timer-times {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 18rem;
+  max-height: var(--available-height);
+  overflow: auto;
+}
+
+/* So a tap outside only closes the times, and doesn't draw an entry. */
+.tracker:has(.timer-times[data-open]) .calendar {
+  pointer-events: none;
+}
+
+.timer-times-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.timer-times-row [data-slot="time-input"] {
+  width: 100%;
+}
+
+.timer-times [data-slot="calendar"] {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.timer-day {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.timer-day svg:last-child {
+  margin-inline-start: auto;
+}
+
+.timer-day[aria-expanded="true"] svg:last-child {
+  rotate: 180deg;
+}
+
+.timer-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
 .timer-toggle {
   height: 2.5rem;
   min-width: 6.5rem;
@@ -411,6 +474,14 @@ body {
     text-align: start;
   }
 
+  .timer-duration {
+    flex: 1;
+  }
+
+  .timer-duration [data-slot="input"] {
+    text-align: start;
+  }
+
   .tracker-toolbar h1 {
     margin-inline-end: 0;
     text-align: end;
@@ -421,7 +492,8 @@ body {
   }
 
   /* iOS zooms into a field whose text is smaller than this. */
-  .entry-editor {
+  .entry-editor,
+  .timer-times {
     --ui-font-size: 1rem;
   }
 }

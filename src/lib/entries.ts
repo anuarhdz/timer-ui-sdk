@@ -63,6 +63,14 @@ export function startTimer(
   ]
 }
 
+/** Adds time already spent. */
+export function logTime(
+  entries: ReadonlyArray<TimeEntry>,
+  { description, ...entry }: TimeEntry
+): Array<TimeEntry> {
+  return [...entries, { ...entry, description: description.trim() }]
+}
+
 export function updateEntry(
   entries: ReadonlyArray<TimeEntry>,
   id: string,

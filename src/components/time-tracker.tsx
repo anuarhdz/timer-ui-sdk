@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 import { Button } from "@ui-sdk/react/button"
+import { usePreference } from "@ui-sdk/react/preferences"
 import {
   Popover,
   PopoverContent,
@@ -26,6 +27,7 @@ import {
   NEW_ENTRY_MINUTES,
   SNAP_MINUTES,
   applySegment,
+  logTime,
   removeEntry,
   restoreEntry,
   runningEntry,
@@ -43,11 +45,14 @@ import {
   addDays,
   atMinute,
   dayKey,
+  describeDay,
   formatRange,
+  formatTotal,
   minuteOfDay,
   weekOf,
 } from "../lib/time"
 import type { DayKey } from "../lib/time"
+import { trackingMode } from "../lib/tracking-mode"
 import { CalendarView } from "./calendar-view"
 import { EntryEditor } from "./entry-editor"
 import { Icon } from "./icons"
@@ -100,7 +105,8 @@ function Tracker({ entries, now, update }: TrackerProps) {
   const [scrollKey, setScrollKey] = useState(0)
   // A new entry stays here, out of storage and totals, until it's saved.
   const [draft, setDraft] = useState<TimeEntry | null>(null)
-  // What the next timer will be called.
+  const { value: mode } = usePreference(trackingMode)
+  // What the next timer or logged entry will be called.
   const [description, setDescription] = useState("")
   const [popover] = useState(() => createPopoverController<string>())
   const [toast] = useState(() => createToaster({ duration: 8000 }))
@@ -114,9 +120,11 @@ function Tracker({ entries, now, update }: TrackerProps) {
   const step = view === "week" ? 7 : 1
 
   const change = (next: (entries: Array<TimeEntry>) => Array<TimeEntry>) => {
-    if (!update(next)) {
+    const saved = update(next)
+    if (!saved) {
       toast.error("Couldn't save. Your changes will be lost on reload.")
     }
+    return saved
   }
 
   const blockOf = (id: string) =>
@@ -194,6 +202,20 @@ function Tracker({ entries, now, update }: TrackerProps) {
   }
   const stop = () => change((current) => stopTimer(current, Date.now()))
 
+  const log = (span: { start: number; end: number }) => {
+    const saved = change((current) =>
+      logTime(current, { id: createId(), description, ...span })
+    )
+    setDescription("")
+    // The entry can land outside the days on screen.
+    if (saved) {
+      const loggedDay = dayKey(span.start)
+      const where =
+        loggedDay === today ? "" : ` on ${describeDay(loggedDay).full}`
+      toast(`Logged ${formatTotal(span.end - span.start)}${where}`)
+    }
+  }
+
   const addEntry = () => {
     const target = days.includes(today) ? today : days[0]
     const minute =
@@ -215,8 +237,11 @@ function Tracker({ entries, now, update }: TrackerProps) {
         running={running}
         description={running ? running.description : description}
         now={now}
+        mode={mode}
+        onModeChange={(next) => trackingMode.set(next)}
         onStart={start}
         onStop={stop}
+        onLog={log}
         onDescriptionChange={(next) => {
           if (running) {
             change((current) =>
