@@ -4,6 +4,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 
 import base, { baseIgnorePatterns } from "@askhalley/oxfmt-config"
 import cloudflareLint from "@cloudflare/oxlint-config/vite-plus"
+import { cloudflare } from "@cloudflare/vite-plugin"
 import viteReact from "@vitejs/plugin-react"
 
 const config = defineConfig({
@@ -47,7 +48,12 @@ const config = defineConfig({
     env: { TZ: "America/New_York" },
   },
   resolve: { tsconfigPaths: true },
-  plugins: lazyPlugins(() => [tanstackStart(), viteReact()]),
+  plugins: lazyPlugins(() => [
+    // Tests run in jsdom, not in the Workers runtime.
+    !process.env.VITEST && cloudflare({ viteEnvironment: { name: "ssr" } }),
+    tanstackStart(),
+    viteReact(),
+  ]),
 })
 
 export default config

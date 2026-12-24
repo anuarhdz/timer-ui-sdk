@@ -17,6 +17,15 @@ To build this application for production:
 pnpm build
 ```
 
+# Deploying
+
+The app runs as a Cloudflare Worker, configured in `cloudflare.config.ts`.
+
+```bash
+vp exec cf deploy --dry-run # build and validate without uploading
+vp run deploy
+```
+
 ## Styling
 
 This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
